@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tick Tock Town</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<style>
+/* Layout: one column up to 620px. Home is a grid of level cards, each with a mini clock showing that level's kind of time; a lesson is a big clock, a prompt and answers, with a Check bar and a feedback tray. Single bright look by choice. */
+:root{
+  --bg:#EEF2FB; --bg-2:#D8E0F1;
+  --ink:#1D2340; --ink-soft:#5A6386;
+  --card:#FFFFFF;
+  --hour:#24305E; --minute:#EE5235; --minute-deep:#B93A22;
+  --past:#D9F3E4; --past-ink:#1E8A54; --to:#FFE4D6; --to-ink:#C2532E;
+  --gold:#FFC23D; --gold-deep:#D99A00;
+  --sel:#6A55D8; --sel-bg:#EDE9FC;
+  --good:#1B9A57; --good-deep:#0F6E3C; --good-bg:#DCF5E6;
+  --bad:#D23F3F; --bad-deep:#9A2A2A; --bad-bg:#FCE2E2;
+  --locked:#C7CEDF; --locked-deep:#A3AEC6;
+  --display:'Baloo 2','Trebuchet MS','Segoe UI',sans-serif;
+  --body:'Nunito','Segoe UI','Helvetica Neue',Arial,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;-webkit-tap-highlight-color:transparent}
+.app{max-width:620px;margin:0 auto;min-height:100%;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 48px}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--sel);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance}
+
+/* ---------- clock ---------- */
+.clock{display:block;width:100%;height:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.clock .hand{transition:transform .6s cubic-bezier(.3,1.35,.5,1)}
+.clock.noanim .hand,.clock.dragging .hand{transition:none}
+.clock .helper{display:none}
+.clock.helper-on .helper{display:inline}
+.clock.interactive{touch-action:none;cursor:grab}
+.clock.dragging{cursor:grabbing}
+.clock-box{width:min(300px,78vw);margin:0 auto}
+.legend{display:flex;justify-content:center;gap:8px;margin-top:8px;font-weight:700;font-size:.95rem}
+.legend span{padding:2px 12px;border-radius:999px}
+.legend .p{background:var(--past);color:var(--past-ink)}
+.legend .t{background:var(--to);color:var(--to-ink)}
+
+/* ---------- home ---------- */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:6px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:52px;height:52px}
+.brand h1{margin:0;font-size:1.9rem;font-weight:800}
+.stats{margin-left:auto;display:flex;gap:8px}
+.stat{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:6px 14px 6px 10px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--bg-2)}
+.stat svg{width:20px;height:20px}
+.intro{margin:10px 0 0;font-size:1.08rem;color:var(--ink-soft);font-weight:600;max-width:60ch;line-height:1.45}
+.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.lvl{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:3px solid var(--bg-2);border-radius:22px;padding:12px;box-shadow:0 6px 0 var(--bg-2);min-width:0}
+.lvl:active:not(.locked){transform:translateY(3px);box-shadow:0 3px 0 var(--bg-2)}
+.lvl .mini{width:64px;flex:none}
+.lvl-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.lvl-n{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--minute)}
+.lvl-t{font-family:var(--display);font-weight:700;font-size:1.15rem;line-height:1.15}
+.lvl .stars svg{width:18px;height:18px}
+.lvl.locked{opacity:.55;cursor:default}
+.lvl.locked .lvl-n{color:var(--ink-soft)}
+.lvl.next{border-color:var(--minute);box-shadow:0 6px 0 var(--minute-deep)}
+.extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.extra{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:0;border-radius:22px;padding:16px;color:var(--card);min-width:0}
+.extra b{font-family:var(--display);font-size:1.3rem;line-height:1.1}
+.extra span{font-weight:700;opacity:.92}
+.extra.ch{background:var(--minute);box-shadow:0 6px 0 var(--minute-deep)}
+.extra.pr{background:var(--hour);box-shadow:0 6px 0 #10173A}
+.extra.locked{background:var(--locked);box-shadow:0 6px 0 var(--locked-deep);cursor:default}
+.stars{display:flex;gap:2px}
+.grown{margin-top:40px;background:var(--card);border-radius:18px;padding:14px 18px;box-shadow:0 3px 0 var(--bg-2)}
+.grown summary{font-weight:800;cursor:pointer}
+.grown p,.grown li{color:var(--ink-soft);line-height:1.55;max-width:64ch}
+.grown ol{padding-left:1.3em;margin:8px 0}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:7px;font-weight:700}
+.row label{display:flex;align-items:center;gap:8px}
+.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--minute)}
+.btn-quiet{background:var(--bg);border:0;border-radius:12px;padding:10px 16px;font-weight:800}
+.btn-danger{background:var(--bad);color:var(--card);border:0;border-radius:12px;padding:10px 16px;font-weight:800}
+
+/* ---------- shared screen bits ---------- */
+.l-top{display:flex;align-items:center;gap:12px;padding-block:6px}
+.x{width:46px;height:46px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--ink-soft);flex:none}
+.bar{flex:1;height:20px;background:var(--bg-2);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--minute);border-radius:999px;transition:width .4s ease;box-shadow:inset 0 -6px 0 var(--minute-deep)}
+.prompt{font-family:var(--display);font-size:1.55rem;font-weight:700;margin:14px 0 4px;text-align:center}
+.prompt b{color:var(--minute);white-space:nowrap}
+.tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.chipbtn{background:var(--card);border:2px solid var(--bg-2);border-radius:999px;padding:6px 14px;font-weight:800;font-size:.95rem;box-shadow:0 3px 0 var(--bg-2)}
+.chipbtn[aria-pressed="true"]{background:var(--sel-bg);border-color:var(--sel);color:var(--sel)}
+.try{min-height:1.5em;color:var(--bad);font-weight:800;font-size:1.05rem;text-align:center;margin:8px auto 0;max-width:46ch;line-height:1.35}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.choice{background:var(--card);border:3px solid var(--bg-2);border-radius:20px;min-height:72px;padding:10px;box-shadow:0 6px 0 var(--bg-2);font-family:var(--display);font-weight:700;font-size:1.45rem;line-height:1.15;transition:transform .08s ease}
+.choice.dig{font-size:2rem;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.choice:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 var(--bg-2)}
+.choice.sel{border-color:var(--sel);background:var(--sel-bg);box-shadow:0 6px 0 var(--sel);transform:translateY(-3px)}
+.choice.good{border-color:var(--good);background:var(--good-bg);box-shadow:0 6px 0 var(--good)}
+.choice.bad{border-color:var(--bad);background:var(--bad-bg);box-shadow:0 6px 0 var(--bad);opacity:.6;animation:shake .4s}
+.choice.reveal{border-color:var(--good);background:var(--good-bg);box-shadow:0 6px 0 var(--good);animation:pop .5s ease 2}
+.choice:disabled{cursor:default}
+.source{font-family:var(--display);font-weight:800;font-size:2.4rem;text-align:center;background:var(--card);border-radius:24px;padding:22px 16px;box-shadow:0 6px 0 var(--bg-2);margin:16px auto 4px;max-width:420px}
+.nudge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:420px;margin:14px auto 0}
+.nudge button{background:var(--card);border:2px solid var(--bg-2);border-radius:14px;padding:10px 4px;font-weight:800;font-size:1rem;box-shadow:0 4px 0 var(--bg-2)}
+.nudge button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--bg-2)}
+.drag-tip{text-align:center;color:var(--ink-soft);font-weight:700;margin:8px 0 0}
+.readout{text-align:center;margin-top:12px}
+.readout .w{font-family:var(--display);font-size:1.9rem;font-weight:800;line-height:1.1}
+.readout .d{font-family:var(--display);font-size:1.5rem;font-weight:700;color:var(--minute);font-variant-numeric:tabular-nums}
+.lesson{padding-bottom:200px}
+.checkbar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--bg);border-top:3px solid var(--bg-2);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.checkbar-in{max-width:588px;margin:0 auto;display:flex}
+.checkbar .btn{flex:1;margin:0}
+.btn{border:0;border-radius:18px;padding:16px 26px;font-size:1.3rem;font-weight:800;color:var(--card);background:var(--good);box-shadow:0 5px 0 var(--good-deep);min-width:160px;font-family:var(--display)}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--good-deep)}
+.btn:disabled{background:var(--locked);box-shadow:0 5px 0 var(--locked-deep);cursor:default}
+.btn.go{background:var(--minute);box-shadow:0 5px 0 var(--minute-deep)}
+.btn.alt{background:var(--card);color:var(--ink);box-shadow:0 5px 0 var(--bg-2)}
+.tray{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:slide .25s ease-out}
+.tray.good{background:var(--good-bg);color:var(--good)}
+.tray.bad{background:var(--bad-bg);color:var(--bad)}
+.tray-in{max-width:588px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tray h3{margin:0;font-size:1.6rem}
+.tray p{margin:2px 0 0;color:var(--ink);font-weight:700;font-size:1.15rem;max-width:44ch}
+.tray .btn{margin-left:auto}
+.tray.bad .btn{background:var(--bad);box-shadow:0 5px 0 var(--bad-deep)}
+
+/* learn */
+.learn h2{margin:10px 0 4px;font-size:2rem}
+.learn .tag{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--minute);font-size:.85rem}
+.tips{list-style:none;padding:0;margin:12px 0 16px;display:flex;flex-direction:column;gap:10px}
+.tips li{background:var(--card);border-radius:16px;padding:12px 14px;font-weight:700;font-size:1.1rem;line-height:1.4;box-shadow:0 3px 0 var(--bg-2)}
+.tips li b{color:var(--minute)}
+.learn-go{display:flex;justify-content:center;margin-top:20px}
+
+/* results / challenge */
+.done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding-top:30px}
+.done h1{margin:0;font-size:2.5rem}
+.done p{margin:0;font-weight:700;color:var(--ink-soft);font-size:1.1rem}
+.big-stars{display:flex;align-items:flex-end;gap:6px}
+.big-stars svg{width:64px;height:64px;animation:pop .5s ease both}
+.big-stars svg:nth-child(2){width:84px;height:84px;animation-delay:.15s}
+.big-stars svg:nth-child(3){animation-delay:.3s}
+.done-btns{display:flex;flex-direction:column;gap:14px;width:100%;max-width:340px;margin-top:8px}
+.score{font-family:var(--display);font-size:5rem;font-weight:800;line-height:1;color:var(--minute);font-variant-numeric:tabular-nums}
+.timer{flex:1;height:20px;background:var(--bg-2);border-radius:999px;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--gold);box-shadow:inset 0 -6px 0 var(--gold-deep)}
+.ch-score{font-family:var(--display);font-weight:800;font-size:1.4rem;min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:14px;font-weight:800;z-index:30;max-width:calc(100% - 32px);text-align:center}
+.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes slide{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:420px){
+  .levels,.extras{grid-template-columns:1fr}
+  .choice{font-size:1.25rem}
+  .choice.dig{font-size:1.7rem}
+  .source{font-size:1.9rem}
+  .prompt{font-size:1.35rem}
+}
+</style>
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== helpers ===================== */
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const rint = (a,b) => a+Math.floor(Math.random()*(b-a+1));
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const mod = (n,m) => ((n%m)+m)%m;
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ===================== time language ===================== */
+/* A time is minutes after 12:00 (0-719). Hands are drawn from the raw value so they turn smoothly past 12. */
+const ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const TENS={20:'twenty',30:'thirty',40:'forty',50:'fifty'};
+const numWord = n => n<20 ? ONES[n] : TENS[Math.floor(n/10)*10]+(n%10?'-'+ONES[n%10]:'');
+const hourOf = t => { const h=Math.floor(mod(t,720)/60); return h===0?12:h; };
+const minOf = t => mod(t,60);
+const nextHour = h => h===12?1:h+1;
+const digital = t => hourOf(t)+':'+String(minOf(t)).padStart(2,'0');
+const minPhrase = m => m===15?'quarter' : m===30?'half' : numWord(m)+(m%5?' minutes':'');
+function words(t){
+  const h=hourOf(t), m=minOf(t);
+  if(m===0) return numWord(h)+" o'clock";
+  if(m<=30) return minPhrase(m)+' past '+numWord(h);
+  return minPhrase(60-m)+' to '+numWord(nextHour(h));
+}
+const fmtT = (t,f) => f==='digital' ? digital(t) : cap(words(t));
+const sameTime = (a,b) => mod(a,720)===mod(b,720);
+
+/* ===================== levels ===================== */
+const LEVELS=[
+  {n:1, title:"O'clock", ex:180, step:5, helper:false, near:[60,-60,120,-120,180], mins:()=>0,
+   tips:['The <b>short hand</b> shows the hour.','The <b>long hand</b> shows the minutes.','At o’clock, the long hand points straight up at <b>12</b>. Then just read the short hand: 3 o’clock is <b>3:00</b>.']},
+  {n:2, title:'Half past', ex:390, step:5, helper:false, near:[30,-30,60,-60,90], mins:()=>pick([30,30,30,0]),
+   tips:['Half past means the long hand has gone <b>half way round</b>, to the 6.','Half an hour is <b>30 minutes</b>, so half past six is <b>6:30</b>.','The short hand sits <b>half way</b> between two numbers. Read the one it has just passed.']},
+  {n:3, title:'Quarter past and to', ex:165, step:5, helper:true, near:[15,-15,30,-30,60], mins:()=>pick([15,45,15,45,0,30]),
+   tips:['<b>Quarter past</b>: the long hand is on the 3. That’s 15 minutes past the hour.','<b>Quarter to</b>: the long hand is on the 9. That’s 15 minutes until the next hour.','The right side of the clock is <b>past</b>. The left side is <b>to</b>. Quarter to three is <b>2:45</b>.']},
+  {n:4, title:'Minutes past', ex:250, step:5, helper:true, near:[5,-5,10,-10,15,-15], mins:()=>pick([5,10,20,25,5,10,20,25,15,30]),
+   tips:['The long hand counts in <b>fives</b>: on the 1 it’s 5 minutes, on the 2 it’s 10, on the 4 it’s 20.','On the right side, say how many minutes <b>past</b> the hour: ten past four.','In digital, the minutes go after the colon: <b>4:10</b>.']},
+  {n:5, title:'Minutes to', ex:460, step:5, helper:true, near:[5,-5,10,-10,15,-15], mins:()=>pick([35,40,50,55,35,40,50,55,45,30]),
+   tips:['On the left side, count how many minutes are <b>left</b> until the next hour.','Long hand on the 8 means 20 minutes to go: <b>twenty to eight</b>.','Careful! The short hand is nearly at 8, but it’s still 7-something. In digital that’s <b>7:40</b>.']},
+  {n:6, title:'Any five minutes', ex:685, step:5, helper:true, near:[5,-5,10,-10,15,-15], mins:()=>rint(0,11)*5,
+   tips:['Now it’s a mix of past and to.','First look at the <b>long hand</b>: which side is it on, and how many fives?','Then check the <b>short hand</b>: which number has it just passed?']},
+  {n:7, title:'To the minute', ex:497, step:1, helper:false, near:[1,-1,2,-2,3,-3,5,-5], mins:()=>{ if(Math.random()<.25) return rint(0,11)*5; let m; do{ m=rint(1,59); }while(m%5===0); return m; },
+   tips:['Each little tick is <b>1 minute</b>.','Count in fives to the number just before the long hand, then count on the little ticks.','8:17 is the long hand <b>two ticks after the 3</b>: 15 + 2 = 17.']},
+  {n:8, title:'Time puzzles', ex:110, step:5, helper:false, near:[5,-5,10,-10,15,-15], mins:()=>rint(0,11)*5, elapsed:true,
+   tips:['To find a <b>later</b> time, move the long hand forward.','When the long hand goes past the 12, the hour goes <b>up by one</b>.','Count on in fives: 1:50 plus 20 minutes is <b>2:10</b>.']}
+];
+const NAMES=['Mia','Leo','Ava','Noah','Zara','Kai','Isla','Sam','Ruby','Jack'];
+const ACTS=['a swimming lesson','soccer training','reading time','baking muffins','a piano lesson','a bike ride','a cricket game','homework'];
+const PRAISE=['Nice one!','Spot on!','You got it!','Brilliant!','Ace!','Great reading!'];
+
+/* ===================== storage ===================== */
+const KEY='tick-tock-town-v1';
+const defaults=()=>({stars:{}, best:0, unlockAll:false, sfx:true});
+function load(){ try{ return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){ return defaults(); } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+let S=load();
+const nextLevel = () => { const i=LEVELS.findIndex(l=>!S.stars[l.n]); return i<0 ? LEVELS.length+1 : i+1; };
+const isOpen = n => S.unlockAll || n<=nextLevel();
+const challengeOpen = () => S.unlockAll || !!S.stars[3];
+const totalStars = () => Object.values(S.stars).reduce((a,b)=>a+b,0);
+
+/* ===================== sound ===================== */
+let AC=null;
+function tone(freqs,dur,type){
+  if(!S.sfx) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,i)=>{ const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime+i*.09;
+      o.type=type||'sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.16,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur+.05); });
+  }catch(e){}
+}
+const sfxGood=()=>tone([660,880,1320],.28), sfxBad=()=>tone([240,190],.22,'triangle'), sfxTick=()=>tone([1500],.03,'square');
+
+/* ===================== clock drawing ===================== */
+function clockSVG(t, o){
+  o=o||{};
+  const mini=!!o.mini;
+  let s=`<svg class="clock noanim${o.helper?' helper-on':''}" viewBox="-28 -28 256 256" role="img" aria-label="${esc(o.label||'Clock')}">`;
+  s+=`<circle cx="100" cy="100" r="97" fill="var(--hour)"/><circle cx="100" cy="100" r="89" fill="var(--card)"/>`;
+  if(!mini){
+    s+=`<g class="helper"><path d="M100 100 L100 11 A89 89 0 0 1 100 189 Z" fill="var(--past)"/><path d="M100 100 L100 189 A89 89 0 0 1 100 11 Z" fill="var(--to)"/></g>`;
+    for(let i=0;i<60;i++){
+      const a=i*6*Math.PI/180, big=i%5===0, r1=big?76:81, r2=86;
+      s+=`<line x1="${(100+r1*Math.sin(a)).toFixed(2)}" y1="${(100-r1*Math.cos(a)).toFixed(2)}" x2="${(100+r2*Math.sin(a)).toFixed(2)}" y2="${(100-r2*Math.cos(a)).toFixed(2)}" stroke="var(--hour)" stroke-width="${big?3:1.3}" stroke-linecap="round"/>`;
+    }
+    for(let n=1;n<=12;n++){
+      const a=n*30*Math.PI/180;
+      s+=`<text x="${(100+63*Math.sin(a)).toFixed(2)}" y="${(100-63*Math.cos(a)+7.5).toFixed(2)}" text-anchor="middle" font-family="Nunito, Arial, sans-serif" font-weight="800" font-size="21" fill="var(--hour)">${n}</text>`;
+    }
+    s+='<g class="helper">';
+    for(let i=0;i<12;i++){
+      const a=i*30*Math.PI/180;
+      s+=`<text x="${(100+111*Math.sin(a)).toFixed(2)}" y="${(100-111*Math.cos(a)+4.5).toFixed(2)}" text-anchor="middle" font-family="Nunito, Arial, sans-serif" font-weight="800" font-size="13" fill="var(--minute)">${i===0?'0':i*5}</text>`;
+    }
+    s+='</g>';
+  } else {
+    for(let i=0;i<12;i++){ const a=i*30*Math.PI/180;
+      s+=`<line x1="${(100+70*Math.sin(a)).toFixed(2)}" y1="${(100-70*Math.cos(a)).toFixed(2)}" x2="${(100+84*Math.sin(a)).toFixed(2)}" y2="${(100-84*Math.cos(a)).toFixed(2)}" stroke="var(--hour)" stroke-width="${i%3===0?9:5}" stroke-linecap="round"/>`; }
+  }
+  const hw=mini?14:8, mw=mini?9:5;
+  s+=`<g transform="translate(100 100)">
+    <g class="hand hh" style="transform:rotate(${t*0.5}deg)"><line x1="0" y1="10" x2="0" y2="-46" stroke="var(--hour)" stroke-width="${hw}" stroke-linecap="round"/></g>
+    <g class="hand mh" style="transform:rotate(${t*6}deg)"><line x1="0" y1="14" x2="0" y2="-74" stroke="var(--minute)" stroke-width="${mw}" stroke-linecap="round"/></g>
+    <circle r="${mini?11:7}" fill="var(--hour)"/><circle r="${mini?4:2.5}" fill="var(--card)"/></g></svg>`;
+  return s;
+}
+function setHands(svg,t){
+  svg.querySelector('.hh').style.transform=`rotate(${t*0.5}deg)`;
+  svg.querySelector('.mh').style.transform=`rotate(${t*6}deg)`;
+}
+function wakeClocks(){ requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.clock.noanim').forEach(c=>c.classList.remove('noanim')))); }
+
+/* Drag anywhere on the clock to turn the long hand; the short hand follows, like real clock gears. */
+function makeDraggable(svg, st, step, onChange){
+  svg.classList.add('interactive');
+  let drag=false, last=0, acc=0;
+  const ang = e => { const r=svg.getBoundingClientRect(); return Math.atan2(e.clientX-(r.left+r.width/2), -(e.clientY-(r.top+r.height/2)))*180/Math.PI; };
+  svg.addEventListener('pointerdown', e=>{ if(st.locked) return; drag=true; last=ang(e); acc=0; try{ svg.setPointerCapture(e.pointerId); }catch(err){} svg.classList.add('dragging'); e.preventDefault(); });
+  svg.addEventListener('pointermove', e=>{
+    if(!drag) return;
+    const a=ang(e); let d=a-last; if(d>180) d-=360; if(d<-180) d+=360; last=a; acc+=d;
+    const k=Math.trunc(acc/(6*step));
+    if(k){ st.T+=k*step; acc-=k*6*step; setHands(svg,st.T); if(onChange) onChange(st.T); }
+  });
+  const up=()=>{ drag=false; svg.classList.remove('dragging'); };
+  svg.addEventListener('pointerup',up); svg.addEventListener('pointercancel',up);
+}
+function nudgeRow(step){
+  const s=step===1?'1 min':'5 min';
+  return `<div class="nudge"><button data-act="nudge" data-d="-60">− 1 hour</button><button data-act="nudge" data-d="${-step}">− ${s}</button><button data-act="nudge" data-d="${step}">+ ${s}</button><button data-act="nudge" data-d="60">+ 1 hour</button></div>`;
+}
+
+/* ===================== icons ===================== */
+const STAR=on=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z" fill="${on?'#FFC23D':'#C7CEDF'}" stroke="${on?'#D99A00':'#A3AEC6'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+const TROPHY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#FFC23D" stroke="#D99A00" stroke-width="1.6"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#D99A00" stroke-width="1.6"/><path d="M10 12h4v4h-4zM8 20h8v-3H8z" fill="#D99A00"/></svg>';
+const XICON='<svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/* ===================== question makers ===================== */
+function genTime(lv){ return (rint(1,12)%12)*60 + lv.mins(); }
+
+/* Wrong answers are the mistakes children really make, each with the tip that fixes it. */
+function readChoices(t, fmt, lv){
+  const h=hourOf(t), m=minOf(t), n=nextHour(h), c=[];
+  const add=(text,hint)=>c.push({text,hint});
+  if(fmt==='digital'){
+    if(m>=30) add(digital(t+60), `Look at the short hand. It hasn’t reached the ${n} yet, so the hour is still ${h}.`);
+    else if(m>0) add(digital(t-60), `The short hand has just gone past the ${h}, so the hour is ${h}.`);
+    else add(digital(t+60), `At o’clock the short hand points right at the hour. Which number is it on?`);
+    if(m>0 && m%5===0) add(`${h}:${String(m/5).padStart(2,'0')}`, `The long hand counts in fives. Pointing at the ${m/5} means ${m} minutes.`);
+    if(m%5===0){ const hh=m/5||12; if(hh!==h) add(`${hh}:${String((h*5)%60).padStart(2,'0')}`, 'Swap them round! The short hand shows the hour and the long hand shows the minutes.'); }
+  } else {
+    if(m>30) add(cap(words(t-60)), `“To” means before the next hour. The short hand is nearly at ${n}, so it’s ${minPhrase(60-m)} to ${numWord(n)}.`);
+    else if(m>0) add(cap(words(t+60)), `The short hand has only just passed the ${h}, so it’s past ${numWord(h)}.`);
+    else add(cap(words(t+60)), `At o’clock the short hand points right at the hour. Which number is it on?`);
+    if(m>30) add(cap(minPhrase(60-m)+' past '+numWord(h)), 'The long hand is on the left side of the clock, so it’s “to”, not “past”.');
+    if(m>0 && m<30) add(cap(minPhrase(m)+' to '+numWord(h)), 'The long hand is on the right side of the clock, so it’s “past”, not “to”.');
+  }
+  const nearHint = lv.n<=2 ? 'Look at the long hand first, then the short hand.'
+    : lv.step===1 ? 'Count in fives to the number before the long hand, then count the little ticks.'
+    : 'Count in fives from the 12 to where the long hand points.';
+  shuffle(lv.near.slice()).forEach(d=>add(fmtT(t+d,fmt), nearHint));
+  const correct=fmtT(t,fmt), seen=new Set([correct]), out=[];
+  for(const x of c){ if(out.length>=3) break; if(!seen.has(x.text)){ seen.add(x.text); out.push(x); } }
+  return shuffle([{text:correct, correct:true}, ...out]);
+}
+function qRead(lv, fmt, t){
+  t = t===undefined ? genTime(lv) : t;
+  return {type:'read', t, fmt, choices:readChoices(t,fmt,lv), prompt:'What time does the clock show?'};
+}
+function qSet(lv, fmt){
+  const target=genTime(lv);
+  let start; do{ start=target+pick([-185,-130,-95,-40,40,95,130,185,250]); start=Math.round(start/lv.step)*lv.step; }while(sameTime(start,target));
+  return {type:'set', t:target, start, fmt, prompt:`Set the clock to <b>${esc(fmtT(target,fmt))}</b>`};
+}
+function qConvert(lv, fmt){
+  const t=genTime(lv), other = fmt==='digital' ? 'words' : 'digital', m=minOf(t), h=hourOf(t);
+  const why = m===0 ? `${cap(words(t))} is ${digital(t)}.`
+    : m<=30 ? `${cap(words(t))} means ${m} minutes after ${h}, so it’s ${digital(t)}.`
+    : `${cap(words(t))} means ${60-m} minutes before ${nextHour(h)}, so it’s ${digital(t)}.`;
+  const choices=readChoices(t,other,lv).map(c=>c.correct?c:Object.assign(c,{hint:why}));
+  return {type:'convert', t, fmt:other, src:fmtT(t,fmt), choices, prompt:'Which time is the same?'};
+}
+function elapsedParts(){
+  const s=(rint(1,12)%12)*60 + rint(0,11)*5;
+  let d=pick([10,15,20,25,30,35,40,45,50]);
+  if(Math.random()<.55){ const need=60-minOf(s); if(need<=50 && need>0) d=Math.max(d, need+pick([0,5,10,15])); if(d>55) d=55; }
+  return {s, d, name:pick(NAMES), act:pick(ACTS)};
+}
+function qElapsedRead(){
+  const {s,d,name,act}=elapsedParts(), e=s+d, c=[];
+  if(minOf(s)+d>=60) c.push({text:digital(e-60), hint:'When the long hand goes past the 12, the hour goes up by one.'});
+  else c.push({text:digital(e+60), hint:`Only the minutes change. ${d} minutes isn’t a whole hour.`});
+  c.push({text:digital(s-d), hint:'It finishes later, so count forward, not back.'});
+  c.push({text:digital(e+5), hint:`Count on ${d} minutes in fives from where the long hand is.`});
+  c.push({text:digital(e-5), hint:`Count on ${d} minutes in fives from where the long hand is.`});
+  const correct=digital(e), seen=new Set([correct]), out=[];
+  for(const x of c){ if(out.length>=3) break; if(!seen.has(x.text)){ seen.add(x.text); out.push(x); } }
+  return {type:'read', t:s, answer:e, fmt:'digital', choices:shuffle([{text:correct,correct:true},...out]),
+    prompt:`${name} starts ${act} at this time. It lasts <b>${d} minutes</b>. When does it finish?`, story:true};
+}
+function qElapsedSet(){
+  const {s,d,name,act}=elapsedParts();
+  return {type:'set', t:s+d, start:s, fmt:'digital', story:true,
+    prompt:`It’s ${digital(s)}. ${name} has ${act} in <b>${d} minutes</b>. Move the clock to that time.`};
+}
+function makeQ(lv){
+  const r=Math.random();
+  if(lv.elapsed){
+    if(r<.4) return qElapsedRead();
+    if(r<.7) return qElapsedSet();
+    return qRead(lv, pick(['digital','words']));
+  }
+  const fmt = lv.n<=3 ? (Math.random()<.6?'words':'digital') : lv.n===7 ? (Math.random()<.6?'digital':'words') : pick(['digital','words']);
+  if(lv.n>=2 && r<.15) return qConvert(lv, fmt);
+  if(r < (lv.n===1 ? .5 : .55)) return qRead(lv, fmt);
+  return qSet(lv, fmt);
+}
+const answerOf = q => q.answer!==undefined ? q.answer : q.t;
+
+/* ===================== screens ===================== */
+const app=document.getElementById('app');
+let L=null, C=null, P=null, grownOpen=false, resetAsk=false, timerRAF=0;
+
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2200);
+}
+function stop(){ L=null; C=null; P=null; cancelAnimationFrame(timerRAF); }
+
+function renderHome(){
+  stop();
+  const nxt=nextLevel();
+  let h=`<header class="top"><div class="brand">${clockSVG(130,{mini:true})}<h1>Tick Tock Town</h1></div>
+    <div class="stats"><span class="stat" title="Stars" aria-label="${totalStars()} of 24 stars">${STAR(true)}<span>${totalStars()}/24</span></span>
+    <span class="stat" title="Best challenge score" aria-label="Best challenge score ${S.best}">${TROPHY}<span>${S.best}</span></span></div></header>
+    <p class="intro">Learn to read a clock one step at a time. Each level starts with a quick tip, then 10 questions.</p>
+    <div class="levels">`;
+  LEVELS.forEach(lv=>{
+    const open=isOpen(lv.n), st=S.stars[lv.n]||0;
+    h+=`<button class="lvl${open?'':' locked'}${lv.n===nxt?' next':''}" data-act="learn" data-l="${lv.n}" aria-label="Level ${lv.n}: ${esc(lv.title)}${open?'':', locked'}">
+      <div class="mini">${clockSVG(lv.ex,{mini:true})}</div>
+      <div class="lvl-txt"><span class="lvl-n">${open?'Level '+lv.n:'Locked'}</span><span class="lvl-t">${esc(lv.title)}</span>
+      <span class="stars" aria-label="${st} of 3 stars">${[1,2,3].map(i=>STAR(i<=st)).join('')}</span></div></button>`;
+  });
+  h+=`</div><div class="extras">
+    <button class="extra ch${challengeOpen()?'':' locked'}" data-act="challenge"><b>60-second challenge</b><span>${challengeOpen()?'Read as many clocks as you can. Best: '+S.best:'Finish level 3 to unlock'}</span></button>
+    <button class="extra pr" data-act="practice"><b>Practice clock</b><span>Turn the hands and see the time</span></button></div>
+    <details class="grown" id="grown" ${grownOpen?'open':''}><summary>For grown-ups</summary>
+      <p>The levels follow the order schools teach analogue time, each building on the last:</p>
+      <ol><li>O’clock, then half past, then quarter past and quarter to.</li>
+      <li>Five-minute times past the hour, then to the hour, then mixed.</li>
+      <li>Times to the exact minute, then working out how much later something finishes.</li></ol>
+      <p>Each level mixes three kinds of question: <b>reading</b> a clock, <b>setting</b> one by turning the hands (the short hand moves with the long hand, like a real clock), and <b>matching</b> a time in words to digital. Wrong answers are the mistakes children commonly make, such as reading the hour hand too early or reading “9” as 9 minutes. Picking one shows the tip that fixes it.</p>
+      <p>The helper shows the minute numbers around the outside and shades the “past” and “to” halves. It is on by default for levels 3 to 6 and can be switched off for a harder go. Missed questions come back at the end of the level.</p>
+      <div class="row"><label><input type="checkbox" id="opt-unlock" ${S.unlockAll?'checked':''}> Unlock all levels</label></div>
+      <div class="row"><label><input type="checkbox" id="opt-sfx" ${S.sfx?'checked':''}> Sound effects</label></div>
+      <div class="row">${resetAsk
+        ? `<span>Clear all stars and the best score?</span><button class="btn-danger" data-act="reset-yes">Yes, reset</button><button class="btn-quiet" data-act="reset-no">Cancel</button>`
+        : `<button class="btn-quiet" data-act="reset">Reset progress</button>`}</div>
+    </details>`;
+  app.innerHTML=h;
+  const g=document.getElementById('grown'); g.addEventListener('toggle',()=>{ grownOpen=g.open; });
+  wakeClocks();
+}
+
+/* ----- learn card + practice clock share a free-turning clock ----- */
+function freeClock(t, step, helper){
+  P={T:t, step, helper};
+  return `<div class="clock-box" id="clockbox">${clockSVG(t,{helper})}</div>
+    <div class="legend" id="legend" ${helper?'':'hidden'}><span class="p">past</span><span class="t">to</span></div>
+    <p class="drag-tip">Drag around the clock to turn the hands.</p>${nudgeRow(step)}
+    <div class="readout" aria-live="polite"><div class="w" id="ro-w">${esc(cap(words(t)))}</div><div class="d" id="ro-d">${digital(t)}</div></div>`;
+}
+function wireFree(){
+  const svg=document.querySelector('#clockbox .clock');
+  makeDraggable(svg, P, P.step, t=>{ updateReadout(t); sfxTick(); });
+}
+function updateReadout(t){
+  const w=document.getElementById('ro-w'), d=document.getElementById('ro-d');
+  if(w) w.textContent=cap(words(t)); if(d) d.textContent=digital(t);
+}
+function renderLearn(n){
+  stop();
+  const lv=LEVELS[n-1];
+  app.innerHTML=`<div class="learn"><div class="l-top"><button class="x" data-act="home" aria-label="Back to levels">${XICON}</button></div>
+    <div class="tag">Level ${lv.n}</div><h2>${esc(lv.title)}</h2>
+    <ul class="tips">${lv.tips.map(t=>`<li>${t}</li>`).join('')}</ul>
+    ${freeClock(lv.ex, lv.step, lv.helper)}
+    <div class="learn-go"><button class="btn go" data-act="start" data-l="${lv.n}">Start level ${lv.n}</button></div></div>`;
+  wireFree(); wakeClocks(); window.scrollTo(0,0);
+}
+function renderPractice(){
+  stop();
+  const t=(rint(1,12)%12)*60+rint(0,11)*5;
+  app.innerHTML=`<div class="learn"><div class="l-top"><button class="x" data-act="home" aria-label="Back to levels">${XICON}</button></div>
+    <h2>Practice clock</h2>
+    <div class="tools"><button class="chipbtn" id="pr-helper" data-act="helper" aria-pressed="true">Helper</button>
+    <button class="chipbtn" id="pr-step" data-act="pr-step" aria-pressed="false">Exact minutes</button>
+    <button class="chipbtn" data-act="pr-random">Surprise me</button></div>
+    <div id="free">${freeClock(t,5,true)}</div></div>`;
+  wireFree(); wakeClocks(); window.scrollTo(0,0);
+}
+
+/* ----- lesson ----- */
+function startLevel(n){
+  const lv=LEVELS[n-1];
+  L={lv, queue:Array.from({length:10},()=>({q:makeQ(lv)})), i:0, mistakes:0, helper:lv.helper};
+  renderQuestion(); window.scrollTo(0,0);
+}
+function renderQuestion(){
+  const item=L.queue[L.i], q=item.q;
+  L.tries=0; L.answered=false; L.sel=null; L.clock=null;
+  const pct=Math.round(L.i/L.queue.length*100);
+  const hasClock=q.type!=='convert';
+  let body='';
+  if(q.type==='convert'){
+    body=`<div class="source">${esc(q.src)}</div>`;
+  } else {
+    body=`<div class="tools"><button class="chipbtn" data-act="helper" aria-pressed="${L.helper}">Helper</button></div>
+      <div class="clock-box" id="clockbox">${clockSVG(q.type==='set'?q.start:q.t,{helper:L.helper})}</div>
+      <div class="legend" id="legend" ${L.helper?'':'hidden'}><span class="p">past</span><span class="t">to</span></div>`;
+  }
+  if(q.type==='set'){
+    body+=`<p class="drag-tip">Drag around the clock to turn the hands.</p>${nudgeRow(L.lv.step)}`;
+  } else {
+    body+=`<div class="choices">${q.choices.map((c,i)=>`<button class="choice${q.fmt==='digital'?' dig':''}" data-act="choice" data-i="${i}">${esc(c.text)}</button>`).join('')}</div>`;
+  }
+  app.innerHTML=`<div class="lesson">
+    <div class="l-top"><button class="x" data-act="home" aria-label="Leave level">${XICON}</button>
+    <div class="bar" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
+    <p class="prompt">${q.prompt}</p>
+    ${body}
+    <div class="try" id="try" aria-live="polite"></div></div>
+    <div class="checkbar" id="checkbar"><div class="checkbar-in"><button class="btn" id="check" data-act="check" ${q.type==='set'?'':'disabled'}>Check</button></div></div>
+    <div class="tray" id="tray" hidden><div class="tray-in"><div><h3 id="fb-t"></h3><p id="fb-p"></p></div><button class="btn" data-act="next">Continue</button></div></div>`;
+  if(q.type==='set'){
+    L.clock={T:q.start, locked:false};
+    makeDraggable(document.querySelector('#clockbox .clock'), L.clock, L.lv.step, ()=>{ sfxTick(); document.getElementById('try').textContent=''; });
+  }
+  if(hasClock) wakeClocks();
+}
+function markMiss(){
+  const item=L.queue[L.i];
+  if(item.missed) return;
+  item.missed=true; L.mistakes++;
+  if(!item.again) L.queue.push({q:makeQ(L.lv), again:true});
+  const bar=app.querySelector('.bar i'); if(bar) bar.style.width=Math.round(L.i/L.queue.length*100)+'%';
+}
+function finish(ok, note){
+  const q=L.queue[L.i].q, a=answerOf(q);
+  L.answered=true;
+  if(L.clock) L.clock.locked=true;
+  app.querySelectorAll('.choice,.nudge button').forEach(b=>b.disabled=true);
+  document.getElementById('checkbar').hidden=true;
+  const tray=document.getElementById('tray');
+  tray.className='tray '+(ok?'good':'bad'); tray.hidden=false;
+  document.getElementById('fb-t').textContent = ok ? pick(PRAISE) : 'Here’s the answer';
+  document.getElementById('fb-p').textContent = (note?note+' ':'') + `${cap(words(a))} is ${digital(a)}.`;
+  if(ok) sfxGood();
+  tray.querySelector('.btn').focus({preventScroll:true});
+}
+function onChoice(btn){
+  if(!L || L.answered || btn.disabled) return;
+  app.querySelectorAll('.choice.sel').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel'); L.sel=+btn.dataset.i;
+  document.getElementById('check').disabled=false;
+}
+function onCheck(){
+  if(!L || L.answered) return;
+  const q=L.queue[L.i].q, tryEl=document.getElementById('try');
+  if(q.type==='set'){
+    if(sameTime(L.clock.T, q.t)){ finish(true); return; }
+    L.tries++; sfxBad(); markMiss();
+    if(L.tries>=2){
+      const svg=document.querySelector('#clockbox .clock');
+      let T=L.clock.T, diff=mod(q.t-T,720); if(diff>360) diff-=720; L.clock.T=T+diff; setHands(svg,L.clock.T);
+      tryEl.textContent=''; finish(false, 'Watch the hands move.');
+    } else tryEl.textContent=setHint(L.clock.T, q.t);
+    return;
+  }
+  if(L.sel===null) return;
+  const btn=app.querySelector(`.choice[data-i="${L.sel}"]`), c=q.choices[L.sel];
+  btn.classList.remove('sel'); L.sel=null; document.getElementById('check').disabled=true;
+  if(c.correct){ btn.classList.add('good'); tryEl.textContent=''; finish(true); return; }
+  L.tries++; btn.classList.add('bad'); btn.disabled=true; sfxBad(); markMiss();
+  if(L.tries>=2){
+    const ci=q.choices.findIndex(x=>x.correct);
+    app.querySelector(`.choice[data-i="${ci}"]`).classList.add('reveal');
+    tryEl.textContent=''; finish(false, c.hint);
+  } else tryEl.textContent=c.hint+' Try again!';
+}
+function setHint(cur, target){
+  const tm=minOf(target), cm=minOf(cur), h=hourOf(target);
+  if(cm!==tm){
+    if(tm===0) return 'The long hand should point straight up at the 12.';
+    if(tm%5===0) return `The long hand should point at the ${tm/5}. That’s ${tm} minutes.`;
+    const base=Math.floor(tm/5);
+    return `The long hand should be ${tm} minutes round: ${base?'count in fives to the '+base+', then ':''}${tm%5} little tick${tm%5===1?'':'s'} more.`;
+  }
+  const where = tm===0 ? `points at the ${h}` : tm<30 ? `has just gone past the ${h}` : `is between the ${h} and the ${nextHour(h)}`;
+  return `The long hand is right! Now keep turning until the short hand ${where}.`;
+}
+function renderResults(){
+  const lv=L.lv, stars=L.mistakes===0?3:L.mistakes<=2?2:1;
+  S.stars[lv.n]=Math.max(S.stars[lv.n]||0, stars); save();
+  const title=stars===3?'Perfect!':stars===2?'Great work!':'Level done!';
+  const nextN = lv.n<LEVELS.length ? lv.n+1 : 0;
+  stop();
+  app.innerHTML=`<div class="done"><div class="clock-box" style="width:140px">${clockSVG(lv.ex,{mini:true})}</div>
+    <h1>${title}</h1>
+    <div class="big-stars" role="img" aria-label="${stars} of 3 stars">${[1,2,3].map(i=>STAR(i<=stars)).join('')}</div>
+    <p>Level ${lv.n}: ${esc(lv.title)}</p>
+    ${lv.n===3 && !S.unlockAll ? '<p>The 60-second challenge is now unlocked!</p>' : ''}
+    <div class="done-btns">${nextN?`<button class="btn go" data-act="learn" data-l="${nextN}">Next level</button>`:''}
+    ${stars<3?`<button class="btn alt" data-act="learn" data-l="${lv.n}">Try for 3 stars</button>`:''}
+    <button class="btn alt" data-act="home">Back to town</button></div></div>`;
+  sfxGood(); confetti(); wakeClocks(); window.scrollTo(0,0);
+}
+
+/* ----- 60-second challenge: tap answers straight away, no Check button ----- */
+function renderChallengeIntro(){
+  stop();
+  app.innerHTML=`<div class="done"><h1>60-second challenge</h1>
+    <p>Read as many clocks as you can in one minute. Tap an answer to lock it in.</p>
+    <div class="score" aria-label="Best score">${S.best}</div><p>Your best score</p>
+    <div class="done-btns"><button class="btn go" data-act="ch-start">Start!</button><button class="btn alt" data-act="home">Back to town</button></div></div>`;
+}
+function startChallenge(){
+  stop();
+  const maxL=Math.min(S.unlockAll?7:Math.max(3,nextLevel()-1),7);
+  C={score:0, end:performance.now()+60000, maxL, busy:false};
+  nextChallengeQ();
+  const tick=()=>{ if(!C) return; const left=Math.max(0,C.end-performance.now()); const bar=document.getElementById('tbar'); if(bar) bar.style.width=(left/600)+'%';
+    if(left<=0){ endChallenge(); return; } timerRAF=requestAnimationFrame(tick); };
+  timerRAF=requestAnimationFrame(tick);
+}
+function nextChallengeQ(){
+  const lv=LEVELS[rint(1,C.maxL)-1];
+  C.q=qRead(lv, pick(['digital','words'])); C.busy=false;
+  app.innerHTML=`<div class="lesson" style="padding-bottom:40px"><div class="l-top"><button class="x" data-act="home" aria-label="Stop challenge">${XICON}</button>
+    <div class="timer" role="timer" aria-label="Time left"><i id="tbar" style="width:${Math.max(0,(C.end-performance.now())/600)}%"></i></div><span class="ch-score" aria-label="Score">${C.score}</span></div>
+    <p class="prompt">What time is it?</p>
+    <div class="clock-box">${clockSVG(C.q.t)}</div>
+    <div class="choices">${C.q.choices.map((c,i)=>`<button class="choice${C.q.fmt==='digital'?' dig':''}" data-act="ch-pick" data-i="${i}">${esc(c.text)}</button>`).join('')}</div></div>`;
+}
+function onChallengePick(btn){
+  if(!C || C.busy) return;
+  C.busy=true;
+  const c=C.q.choices[+btn.dataset.i];
+  if(c.correct){ C.score++; btn.classList.add('good'); sfxGood(); setTimeout(()=>{ if(C) nextChallengeQ(); }, 350); }
+  else { btn.classList.add('bad'); sfxBad();
+    const ci=C.q.choices.findIndex(x=>x.correct); app.querySelector(`.choice[data-i="${ci}"]`).classList.add('reveal');
+    setTimeout(()=>{ if(C) nextChallengeQ(); }, 1300); }
+}
+function endChallenge(){
+  const score=C.score, record=score>S.best;
+  if(record){ S.best=score; save(); }
+  stop();
+  app.innerHTML=`<div class="done"><h1>${record?'New record!':'Time’s up!'}</h1>
+    <div class="score">${score}</div><p>clocks read correctly</p><p>Best: ${S.best}</p>
+    <div class="done-btns"><button class="btn go" data-act="ch-start">Play again</button><button class="btn alt" data-act="home">Back to town</button></div></div>`;
+  if(record && score>0) confetti();
+  sfxGood();
+}
+
+function confetti(){
+  try{ if(matchMedia('(prefers-reduced-motion: reduce)').matches) return; }catch(e){}
+  const cv=document.createElement('canvas'); cv.className='confetti'; document.body.appendChild(cv);
+  const dpr=window.devicePixelRatio||1, W=innerWidth, H=innerHeight; cv.width=W*dpr; cv.height=H*dpr;
+  const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+  const cols=['#EE5235','#FFC23D','#24305E','#1E8A54','#6A55D8'];
+  const ps=Array.from({length:130},()=>({x:Math.random()*W,y:-20-Math.random()*H*.5,vx:(Math.random()-.5)*2.4,vy:2+Math.random()*3,r:Math.random()*6,vr:(Math.random()-.5)*.3,s:6+Math.random()*7,c:pick(cols)}));
+  const t0=performance.now();
+  (function frame(now){ ctx.clearRect(0,0,W,H);
+    ps.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=p.vr; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); ctx.restore(); });
+    if(now-t0<3200) requestAnimationFrame(frame); else cv.remove(); })(t0);
+}
+
+/* ===================== events ===================== */
+app.addEventListener('click', e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const act=b.dataset.act;
+  if(act==='learn'){ const n=+b.dataset.l; if(!isOpen(n)){ toast(`Finish level ${n-1} first!`); return; } renderLearn(n); }
+  else if(act==='start') startLevel(+b.dataset.l);
+  else if(act==='home'){ renderHome(); window.scrollTo(0,0); }
+  else if(act==='choice') onChoice(b);
+  else if(act==='check') onCheck();
+  else if(act==='next'){ L.i++; if(L.i>=L.queue.length) renderResults(); else renderQuestion(); }
+  else if(act==='nudge'){
+    const st = L ? L.clock : P; if(!st || st.locked) return;
+    st.T+=+b.dataset.d; setHands(document.querySelector('#clockbox .clock'), st.T);
+    if(P && !L) updateReadout(st.T); else document.getElementById('try').textContent='';
+    sfxTick();
+  }
+  else if(act==='helper'){
+    const on = b.getAttribute('aria-pressed')!=='true';
+    b.setAttribute('aria-pressed', String(on));
+    if(L) L.helper=on; if(P) P.helper=on;
+    const svg=document.querySelector('#clockbox .clock'); if(svg) svg.classList.toggle('helper-on', on);
+    const lg=document.getElementById('legend'); if(lg) lg.hidden=!on;
+  }
+  else if(act==='pr-step'){
+    const exact = b.getAttribute('aria-pressed')!=='true';
+    b.setAttribute('aria-pressed', String(exact));
+    const t = exact ? P.T : Math.round(P.T/5)*5, helper=P.helper;
+    document.getElementById('free').innerHTML=freeClock(t, exact?1:5, helper); wireFree(); wakeClocks();
+  }
+  else if(act==='pr-random'){
+    const exact=P.step===1, t=(rint(1,12)%12)*60+(exact?rint(0,59):rint(0,11)*5);
+    let d=mod(t-P.T,720); if(d>360) d-=720; P.T+=d;
+    setHands(document.querySelector('#clockbox .clock'),P.T); updateReadout(P.T);
+  }
+  else if(act==='challenge'){ if(!challengeOpen()){ toast('Finish level 3 to unlock the challenge!'); return; } renderChallengeIntro(); }
+  else if(act==='ch-start') startChallenge();
+  else if(act==='ch-pick') onChallengePick(b);
+  else if(act==='practice') renderPractice();
+  else if(act==='reset'){ resetAsk=true; renderHome(); }
+  else if(act==='reset-no'){ resetAsk=false; renderHome(); }
+  else if(act==='reset-yes'){ const keep={sfx:S.sfx}; S=Object.assign(defaults(),keep); save(); resetAsk=false; renderHome(); toast('Progress reset.'); }
+});
+app.addEventListener('change', e=>{
+  const t=e.target;
+  if(t.id==='opt-unlock'){ S.unlockAll=t.checked; save(); renderHome(); }
+  else if(t.id==='opt-sfx'){ S.sfx=t.checked; save(); }
+});
+
+renderHome();
+})();
+</script>
+</body>
+</html>
