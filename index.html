@@ -40,6 +40,7 @@ h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance}
 .clock.interactive{touch-action:none;cursor:grab}
 .clock.dragging{cursor:grabbing}
 .clock-box{width:min(300px,78vw);margin:0 auto}
+[hidden]{display:none!important}
 .legend{display:flex;justify-content:center;gap:8px;margin-top:8px;font-weight:700;font-size:.95rem}
 .legend span{padding:2px 12px;border-radius:999px}
 .legend .p{background:var(--past);color:var(--past-ink)}
@@ -93,6 +94,11 @@ h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance}
 .tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .chipbtn{background:var(--card);border:2px solid var(--bg-2);border-radius:999px;padding:6px 14px;font-weight:800;font-size:.95rem;box-shadow:0 3px 0 var(--bg-2)}
 .chipbtn[aria-pressed="true"]{background:var(--sel-bg);border-color:var(--sel);color:var(--sel)}
+.hear{display:inline-flex;align-items:center;gap:6px}
+.hear svg{width:20px;height:20px;flex:none}
+.readout{cursor:pointer}
+.row select{font:inherit;font-weight:700;padding:6px 8px;border-radius:10px;border:2px solid var(--bg-2);background:var(--card);color:inherit;max-width:100%}
+.row input[type=range]{accent-color:var(--minute)}
 .try{min-height:1.5em;color:var(--bad);font-weight:800;font-size:1.05rem;text-align:center;margin:8px auto 0;max-width:46ch;line-height:1.35}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .choice{background:var(--card);border:3px solid var(--bg-2);border-radius:20px;min-height:72px;padding:10px;box-shadow:0 6px 0 var(--bg-2);font-family:var(--display);font-weight:700;font-size:1.45rem;line-height:1.15;transition:transform .08s ease}
@@ -165,6 +171,7 @@ h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance}
   .prompt{font-size:1.35rem}
 }
 </style>
+
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
@@ -204,6 +211,16 @@ function words(t){
 }
 const fmtT = (t,f) => f==='digital' ? digital(t) : cap(words(t));
 const sameTime = (a,b) => mod(a,720)===mod(b,720);
+/* Level 9 uses minutes after midnight (0-1439) so it can tell a.m. from p.m. */
+const ampm = d => mod(d,1440)<720 ? 'a.m.' : 'p.m.';
+const dayFmt = d => digital(d)+' '+ampm(d);
+const partOfDay = d => { d=mod(d,1440); return d<300?'middle of the night':d<720?'morning':d<1020?'afternoon':'evening'; };
+
+/* How times are said out loud: 3:05 is "three oh five", 3:00 is "three o'clock". */
+function sayDigital(t){ const h=hourOf(t), m=minOf(t); return m===0 ? numWord(h)+" o'clock" : numWord(h)+' '+(m<10?'oh '+ONES[m]:numWord(m)); }
+const spoken = text => String(text).replace(/<[^>]+>/g,'')
+  .replace(/\b(\d{1,2}):(\d{2})\b/g,(x,h,m)=>sayDigital((+h%12)*60 + +m))
+  .replace(/\b([ap])\.m\.(?=\s+[A-Z]|\s*$)/g,(x,l)=>l.toUpperCase()+' M.').replace(/\b([ap])\.m\./g,(x,l)=>l.toUpperCase()+' M');
 
 /* ===================== levels ===================== */
 const LEVELS=[
@@ -222,15 +239,30 @@ const LEVELS=[
   {n:7, title:'To the minute', ex:497, step:1, helper:false, near:[1,-1,2,-2,3,-3,5,-5], mins:()=>{ if(Math.random()<.25) return rint(0,11)*5; let m; do{ m=rint(1,59); }while(m%5===0); return m; },
    tips:['Each little tick is <b>1 minute</b>.','Count in fives to the number just before the long hand, then count on the little ticks.','8:17 is the long hand <b>two ticks after the 3</b>: 15 + 2 = 17.']},
   {n:8, title:'Time puzzles', ex:110, step:5, helper:false, near:[5,-5,10,-10,15,-15], mins:()=>rint(0,11)*5, elapsed:true,
-   tips:['To find a <b>later</b> time, move the long hand forward.','When the long hand goes past the 12, the hour goes <b>up by one</b>.','Count on in fives: 1:50 plus 20 minutes is <b>2:10</b>.']}
+   tips:['To find a <b>later</b> time, move the long hand forward.','When the long hand goes past the 12, the hour goes <b>up by one</b>.','Count on in fives: 1:50 plus 20 minutes is <b>2:10</b>.']},
+  {n:9, title:'a.m. and p.m.', ex:450, step:5, helper:false, near:[5,-5,10,-10,15,-15], mins:()=>rint(0,11)*5, day:true,
+   tips:['The short hand goes round <b>twice</b> every day, so each time happens twice: once in the morning and once in the evening.','<b>a.m.</b> is from midnight to midday: the night and the morning. Breakfast at 7:30 is <b>7:30 a.m.</b>','<b>p.m.</b> is from midday to midnight: the afternoon and evening. Dinner at 6:00 is <b>6:00 p.m.</b> At 12 midday, a.m. changes to p.m.']}
 ];
+/* Level 9 activities: what someone is doing, the earliest and latest time it happens (minutes after midnight), and why it's a.m. or p.m. */
+const DAY=[
+  ['is eating breakfast',390,480,'Breakfast is in the morning'],
+  ['is waking up for school',360,435,'Waking up for school happens in the morning'],
+  ['is walking to school',480,525,'Walking to school happens in the morning'],
+  ['is having morning tea',600,645,'Morning tea is in the morning'],
+  ['is fast asleep, and it’s dark outside',60,240,'This is in the middle of the night, after midnight'],
+  ['is eating lunch',750,795,'Lunch is after midday'],
+  ['is playing after school',915,1020,'After school is in the afternoon'],
+  ['is at soccer training',960,1080,'Soccer training is in the afternoon'],
+  ['is eating dinner',1050,1140,'Dinner is in the evening'],
+  ['is getting ready for bed',1140,1230,'Getting ready for bed happens in the evening']];
+const NOON_EVENTS=['Lunch','The school picnic','The movie','Swimming','The puppet show'];
 const NAMES=['Mia','Leo','Ava','Noah','Zara','Kai','Isla','Sam','Ruby','Jack'];
 const ACTS=['a swimming lesson','soccer training','reading time','baking muffins','a piano lesson','a bike ride','a cricket game','homework'];
 const PRAISE=['Nice one!','Spot on!','You got it!','Brilliant!','Ace!','Great reading!'];
 
 /* ===================== storage ===================== */
 const KEY='tick-tock-town-v1';
-const defaults=()=>({stars:{}, best:0, unlockAll:false, sfx:true});
+const defaults=()=>({stars:{}, best:0, unlockAll:false, sfx:true, voiceOn:true, voice:'', rate:0.9});
 function load(){ try{ return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){ return defaults(); } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 let S=load();
@@ -252,6 +284,36 @@ function tone(freqs,dur,type){
   }catch(e){}
 }
 const sfxGood=()=>tone([660,880,1320],.28), sfxBad=()=>tone([240,190],.22,'triangle'), sfxTick=()=>tone([1500],.03,'square');
+
+/* ===================== voice ===================== */
+let VOICES=[];
+function loadVoices(){ try{ VOICES = speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)); }catch(e){ VOICES=[]; } }
+loadVoices();
+/* Browsers don't report a voice's gender, so known voice names decide it. */
+const FEMALE=/\b(sonia|libby|maisie|hollie|abbi|bella|olivia|aria|jenny|ana|michelle|emma|ava|sara|nancy|jane|natasha|clara|neerja|molly|emily|annette|carly|elsie|freya|joanne|kim|tina|hazel|zira|susan|serena|kate|stephanie|martha|samantha|karen|moira|tessa|fiona|victoria|allison|catherine|female)\b/i;
+const MALE=/\b(ryan|thomas|alfie|elliot|ethan|noah|oliver|guy|george|daniel|arthur|david|mark|fred|alex|tom|aaron|rishi|james|william|liam|brian|christopher|eric|roger|steffan|andrew|darren|duncan|ken|neil|tim|lee|male)\b/i;
+function voiceScore(v){
+  let s=0; const n=v.name;
+  if(FEMALE.test(n)) s+=50;
+  if(MALE.test(n) && !/female/i.test(n)) s-=100;
+  if(/natural|neural|online|enhanced|premium/i.test(n)) s+=30;
+  if(/google/i.test(n)) s+=15;
+  if(/en[-_]AU/i.test(v.lang)) s+=45; else if(/en[-_](GB|NZ)/i.test(v.lang)) s+=12; else if(/en[-_](US|IE)/i.test(v.lang)) s+=5;
+  return s;
+}
+function bestVoice(){ return VOICES.slice().sort((a,b)=>voiceScore(b)-voiceScore(a))[0] || null; }
+function chosenVoice(){ if(!VOICES.length) loadVoices(); return VOICES.find(v=>v.name===S.voice) || bestVoice(); }
+function hush(){ try{ speechSynthesis.cancel(); }catch(e){} }
+function speak(text, force){
+  if(!text || (!S.voiceOn && !force)) return;
+  try{
+    const s=window.speechSynthesis; if(!s) return;
+    s.cancel();
+    const u=new SpeechSynthesisUtterance(spoken(text));
+    const v=chosenVoice(); if(v){ u.voice=v; u.lang=v.lang; } else u.lang='en-AU';
+    u.rate=S.rate; u.pitch=1.05; s.speak(u);
+  }catch(e){}
+}
 
 /* ===================== clock drawing ===================== */
 function clockSVG(t, o){
@@ -315,6 +377,7 @@ function nudgeRow(step){
 /* ===================== icons ===================== */
 const STAR=on=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z" fill="${on?'#FFC23D':'#C7CEDF'}" stroke="${on?'#D99A00':'#A3AEC6'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 const TROPHY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#FFC23D" stroke="#D99A00" stroke-width="1.6"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#D99A00" stroke-width="1.6"/><path d="M10 12h4v4h-4zM8 20h8v-3H8z" fill="#D99A00"/></svg>';
+const SPEAKER='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const XICON='<svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 /* ===================== question makers ===================== */
@@ -385,8 +448,39 @@ function qElapsedSet(){
   return {type:'set', t:s+d, start:s, fmt:'digital', story:true,
     prompt:`It’s ${digital(s)}. ${name} has ${act} in <b>${d} minutes</b>. Move the clock to that time.`};
 }
+/* ----- level 9: a.m. and p.m. ----- */
+const ampmHint = (d, why) => ampm(d)==='a.m.' ? `${why}, so it’s a.m. a.m. means from midnight to midday.` : `${why}, so it’s p.m. p.m. means from midday to midnight.`;
+function dayPick(){ const [act,lo,hi,why]=pick(DAY); return {act, why, d:lo+5*rint(0,(hi-lo)/5), name:pick(NAMES)}; }
+function qDayRead(lv){
+  const {act,why,d,name}=dayPick(), t=mod(d,720), other=ampm(d)==='a.m.'?'p.m.':'a.m.';
+  const wrong=readChoices(t,'digital',lv).filter(c=>!c.correct).slice(0,2).map(c=>({text:c.text+' '+ampm(d), hint:c.hint}));
+  return {type:'read', t, fmt:'digital', ans:dayFmt(d), prompt:`${name} ${act}. What time is it?`,
+    choices:shuffle([{text:dayFmt(d),correct:true}, {text:digital(t)+' '+other, hint:ampmHint(d,why)}, ...wrong])};
+}
+function qNoon(){
+  let s,e,d;
+  do{ s=630+5*rint(0,17); e=720+5*rint(0,10); d=e-s; }while(d<10 || d>55);
+  const c=[{text:digital(e)+' a.m.', hint:'When the clock goes past 12 midday, a.m. changes to p.m.'},
+    {text:digital(e-60)+' a.m.', hint:'When the long hand goes past the 12, the hour goes up by one.'},
+    {text:digital(e+5)+' p.m.', hint:`Count on ${d} minutes in fives from where the long hand is.`},
+    {text:digital(e-5)+' p.m.', hint:`Count on ${d} minutes in fives from where the long hand is.`}];
+  const correct=dayFmt(e), seen=new Set([correct]), out=[];
+  for(const x of c){ if(out.length>=3) break; if(!seen.has(x.text)){ seen.add(x.text); out.push(x); } }
+  return {type:'read', t:s, answer:e, ans:correct, fmt:'digital', story:true, choices:shuffle([{text:correct,correct:true},...out]),
+    prompt:`It’s ${dayFmt(s)} now. ${pick(NOON_EVENTS)} starts in <b>${d} minutes</b>. What time will that be?`};
+}
+function qDaySet(lv){
+  const {d}=dayPick(), target=mod(d,720);
+  let start; do{ start=target+pick([-185,-130,-95,-40,40,95,130,185,250]); start=Math.round(start/lv.step)*lv.step; }while(sameTime(start,target));
+  return {type:'set', t:target, start, fmt:'digital', ans:dayFmt(d), prompt:`It’s the ${partOfDay(d)}. Set the clock to <b>${dayFmt(d)}</b>`};
+}
 function makeQ(lv){
   const r=Math.random();
+  if(lv.day){
+    if(r<.45) return qDayRead(lv);
+    if(r<.75) return qNoon();
+    return qDaySet(lv);
+  }
   if(lv.elapsed){
     if(r<.4) return qElapsedRead();
     if(r<.7) return qElapsedSet();
@@ -408,13 +502,19 @@ function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(),2200);
 }
-function stop(){ L=null; C=null; P=null; cancelAnimationFrame(timerRAF); }
+function stop(){ L=null; C=null; P=null; cancelAnimationFrame(timerRAF); hush(); }
 
+function voiceOptions(){
+  const autoV=bestVoice();
+  return [`<option value="">Automatic: Australian female voice if available${autoV?' ('+esc(autoV.name)+')':''}</option>`]
+    .concat(VOICES.map(v=>`<option value="${esc(v.name)}" ${v.name===S.voice?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`)).join('');
+}
+const hearBtn = (act, label) => S.voiceOn ? `<button class="chipbtn hear" data-act="${act}">${SPEAKER}<span>${label}</span></button>` : '';
 function renderHome(){
   stop();
   const nxt=nextLevel();
   let h=`<header class="top"><div class="brand">${clockSVG(130,{mini:true})}<h1>Tick Tock Town</h1></div>
-    <div class="stats"><span class="stat" title="Stars" aria-label="${totalStars()} of 24 stars">${STAR(true)}<span>${totalStars()}/24</span></span>
+    <div class="stats"><span class="stat" title="Stars" aria-label="${totalStars()} of ${LEVELS.length*3} stars">${STAR(true)}<span>${totalStars()}/${LEVELS.length*3}</span></span>
     <span class="stat" title="Best challenge score" aria-label="Best challenge score ${S.best}">${TROPHY}<span>${S.best}</span></span></div></header>
     <p class="intro">Learn to read a clock one step at a time. Each level starts with a quick tip, then 10 questions.</p>
     <div class="levels">`;
@@ -432,11 +532,16 @@ function renderHome(){
       <p>The levels follow the order schools teach analogue time, each building on the last:</p>
       <ol><li>O’clock, then half past, then quarter past and quarter to.</li>
       <li>Five-minute times past the hour, then to the hour, then mixed.</li>
-      <li>Times to the exact minute, then working out how much later something finishes.</li></ol>
+      <li>Times to the exact minute, then working out how much later something finishes.</li>
+      <li>a.m. and p.m., including what happens when the clock passes 12 midday.</li></ol>
       <p>Each level mixes three kinds of question: <b>reading</b> a clock, <b>setting</b> one by turning the hands (the short hand moves with the long hand, like a real clock), and <b>matching</b> a time in words to digital. Wrong answers are the mistakes children commonly make, such as reading the hour hand too early or reading “9” as 9 minutes. Picking one shows the tip that fixes it.</p>
       <p>The helper shows the minute numbers around the outside and shades the “past” and “to” halves. It is on by default for levels 3 to 6 and can be switched off for a harder go. Missed questions come back at the end of the level.</p>
       <div class="row"><label><input type="checkbox" id="opt-unlock" ${S.unlockAll?'checked':''}> Unlock all levels</label></div>
       <div class="row"><label><input type="checkbox" id="opt-sfx" ${S.sfx?'checked':''}> Sound effects</label></div>
+      <p>The voice reads each question, the answer your child taps, and the tips. It uses your device’s built-in voices and picks an Australian female voice when there is one.</p>
+      <div class="row"><label><input type="checkbox" id="opt-voiceon" ${S.voiceOn?'checked':''}> Read questions aloud</label></div>
+      <div class="row"><label for="opt-voice">Voice</label><select id="opt-voice">${voiceOptions()}</select></div>
+      <div class="row"><label for="opt-rate">Voice speed</label><input type="range" id="opt-rate" min="0.6" max="1.1" step="0.05" value="${S.rate}"><button class="btn-quiet" data-act="test-voice">Test voice</button></div>
       <div class="row">${resetAsk
         ? `<span>Clear all stars and the best score?</span><button class="btn-danger" data-act="reset-yes">Yes, reset</button><button class="btn-quiet" data-act="reset-no">Cancel</button>`
         : `<button class="btn-quiet" data-act="reset">Reset progress</button>`}</div>
@@ -452,7 +557,7 @@ function freeClock(t, step, helper){
   return `<div class="clock-box" id="clockbox">${clockSVG(t,{helper})}</div>
     <div class="legend" id="legend" ${helper?'':'hidden'}><span class="p">past</span><span class="t">to</span></div>
     <p class="drag-tip">Drag around the clock to turn the hands.</p>${nudgeRow(step)}
-    <div class="readout" aria-live="polite"><div class="w" id="ro-w">${esc(cap(words(t)))}</div><div class="d" id="ro-d">${digital(t)}</div></div>`;
+    <div class="readout" data-act="say-time" title="Tap to hear the time" aria-live="polite"><div class="w" id="ro-w">${esc(cap(words(t)))}</div><div class="d" id="ro-d">${digital(t)}</div></div>`;
 }
 function wireFree(){
   const svg=document.querySelector('#clockbox .clock');
@@ -468,6 +573,7 @@ function renderLearn(n){
   app.innerHTML=`<div class="learn"><div class="l-top"><button class="x" data-act="home" aria-label="Back to levels">${XICON}</button></div>
     <div class="tag">Level ${lv.n}</div><h2>${esc(lv.title)}</h2>
     <ul class="tips">${lv.tips.map(t=>`<li>${t}</li>`).join('')}</ul>
+    <div class="tools">${hearBtn('hear-tips','Read the tips')}</div>
     ${freeClock(lv.ex, lv.step, lv.helper)}
     <div class="learn-go"><button class="btn go" data-act="start" data-l="${lv.n}">Start level ${lv.n}</button></div></div>`;
   wireFree(); wakeClocks(); window.scrollTo(0,0);
@@ -495,11 +601,12 @@ function renderQuestion(){
   L.tries=0; L.answered=false; L.sel=null; L.clock=null;
   const pct=Math.round(L.i/L.queue.length*100);
   const hasClock=q.type!=='convert';
+  q.say = spoken(q.prompt) + (q.type==='convert' ? ' '+q.src : '');
   let body='';
   if(q.type==='convert'){
-    body=`<div class="source">${esc(q.src)}</div>`;
+    body=`<div class="tools">${hearBtn('hear','Hear again')}</div><div class="source">${esc(q.src)}</div>`;
   } else {
-    body=`<div class="tools"><button class="chipbtn" data-act="helper" aria-pressed="${L.helper}">Helper</button></div>
+    body=`<div class="tools">${hearBtn('hear','Hear again')}<button class="chipbtn" data-act="helper" aria-pressed="${L.helper}">Helper</button></div>
       <div class="clock-box" id="clockbox">${clockSVG(q.type==='set'?q.start:q.t,{helper:L.helper})}</div>
       <div class="legend" id="legend" ${L.helper?'':'hidden'}><span class="p">past</span><span class="t">to</span></div>`;
   }
@@ -521,6 +628,7 @@ function renderQuestion(){
     makeDraggable(document.querySelector('#clockbox .clock'), L.clock, L.lv.step, ()=>{ sfxTick(); document.getElementById('try').textContent=''; });
   }
   if(hasClock) wakeClocks();
+  setTimeout(()=>{ if(L && L.queue[L.i]===item) speak(q.say); }, 350);
 }
 function markMiss(){
   const item=L.queue[L.i];
@@ -537,8 +645,10 @@ function finish(ok, note){
   document.getElementById('checkbar').hidden=true;
   const tray=document.getElementById('tray');
   tray.className='tray '+(ok?'good':'bad'); tray.hidden=false;
-  document.getElementById('fb-t').textContent = ok ? pick(PRAISE) : 'Here’s the answer';
-  document.getElementById('fb-p').textContent = (note?note+' ':'') + `${cap(words(a))} is ${digital(a)}.`;
+  const title = ok ? pick(PRAISE) : 'Here’s the answer';
+  document.getElementById('fb-t').textContent = title;
+  document.getElementById('fb-p').textContent = (note?note+' ':'') + `${cap(words(a))} is ${q.ans||digital(a)}.`;
+  speak(title+' '+document.getElementById('fb-p').textContent);
   if(ok) sfxGood();
   tray.querySelector('.btn').focus({preventScroll:true});
 }
@@ -546,6 +656,7 @@ function onChoice(btn){
   if(!L || L.answered || btn.disabled) return;
   app.querySelectorAll('.choice.sel').forEach(b=>b.classList.remove('sel'));
   btn.classList.add('sel'); L.sel=+btn.dataset.i;
+  speak(L.queue[L.i].q.choices[L.sel].text);
   document.getElementById('check').disabled=false;
 }
 function onCheck(){
@@ -558,7 +669,7 @@ function onCheck(){
       const svg=document.querySelector('#clockbox .clock');
       let T=L.clock.T, diff=mod(q.t-T,720); if(diff>360) diff-=720; L.clock.T=T+diff; setHands(svg,L.clock.T);
       tryEl.textContent=''; finish(false, 'Watch the hands move.');
-    } else tryEl.textContent=setHint(L.clock.T, q.t);
+    } else { tryEl.textContent=setHint(L.clock.T, q.t); speak(tryEl.textContent); }
     return;
   }
   if(L.sel===null) return;
@@ -570,7 +681,7 @@ function onCheck(){
     const ci=q.choices.findIndex(x=>x.correct);
     app.querySelector(`.choice[data-i="${ci}"]`).classList.add('reveal');
     tryEl.textContent=''; finish(false, c.hint);
-  } else tryEl.textContent=c.hint+' Try again!';
+  } else { tryEl.textContent=c.hint+' Try again!'; speak(tryEl.textContent); }
 }
 function setHint(cur, target){
   const tm=minOf(target), cm=minOf(cur), h=hourOf(target);
@@ -667,6 +778,10 @@ app.addEventListener('click', e=>{
   else if(act==='start') startLevel(+b.dataset.l);
   else if(act==='home'){ renderHome(); window.scrollTo(0,0); }
   else if(act==='choice') onChoice(b);
+  else if(act==='hear'){ if(L) speak(L.queue[L.i].q.say, true); }
+  else if(act==='hear-tips'){ const n=+document.querySelector('[data-act="start"]').dataset.l; speak(LEVELS[n-1].tips.join(' '), true); }
+  else if(act==='say-time'){ if(P) speak(cap(words(P.T)), true); }
+  else if(act==='test-voice') speak('Quarter past three is 3:15.', true);
   else if(act==='check') onCheck();
   else if(act==='next'){ L.i++; if(L.i>=L.queue.length) renderResults(); else renderQuestion(); }
   else if(act==='nudge'){
@@ -699,16 +814,21 @@ app.addEventListener('click', e=>{
   else if(act==='practice') renderPractice();
   else if(act==='reset'){ resetAsk=true; renderHome(); }
   else if(act==='reset-no'){ resetAsk=false; renderHome(); }
-  else if(act==='reset-yes'){ const keep={sfx:S.sfx}; S=Object.assign(defaults(),keep); save(); resetAsk=false; renderHome(); toast('Progress reset.'); }
+  else if(act==='reset-yes'){ const keep={sfx:S.sfx, voiceOn:S.voiceOn, voice:S.voice, rate:S.rate}; S=Object.assign(defaults(),keep); save(); resetAsk=false; renderHome(); toast('Progress reset.'); }
 });
 app.addEventListener('change', e=>{
   const t=e.target;
   if(t.id==='opt-unlock'){ S.unlockAll=t.checked; save(); renderHome(); }
   else if(t.id==='opt-sfx'){ S.sfx=t.checked; save(); }
+  else if(t.id==='opt-voiceon'){ S.voiceOn=t.checked; save(); if(S.voiceOn) speak('Hello!'); else hush(); }
+  else if(t.id==='opt-voice'){ S.voice=t.value; save(); speak('Hello!', true); }
+  else if(t.id==='opt-rate'){ S.rate=+t.value; save(); }
 });
 
+try{ speechSynthesis.addEventListener('voiceschanged', ()=>{ loadVoices(); const sel=document.getElementById('opt-voice'); if(sel) sel.innerHTML=voiceOptions(); }); }catch(e){}
 renderHome();
 })();
 </script>
+
 </body>
 </html>
